@@ -15,24 +15,18 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # 1. Объявляем output задания из шага report-meta
+    outputs:
+      report-name: ${{ steps.report-meta.outputs.name }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4.4.0
 
-      - name: Get repository name via gh api
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          REPO_NAME=$(gh api "repos/${{ github.repository }}" --jq .full_name)
-          echo "Repository full name: $REPO_NAME"
-
-      - name: Print PR title safely
-        if: ${{ github.event_name == 'pull_request' }}
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          printf 'PR Title: %s\n' "$PR_TITLE"
+      # 2. Записываем имя артефакта в $GITHUB_OUTPUT
+      - name: Prepare report metadata
+        id: report-meta
+        run: echo "name=test-report" >> "$GITHUB_OUTPUT"
 
       - name: Setup mise
         uses: jdx/mise-action@v2.4.4
@@ -40,7 +34,37 @@ jobs:
       - name: Run tests
         run: mise run test
 
+      # 3. Загружаем отчёт даже если тесты упали, но не при отмене воркфлоу
+      - name: Upload test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ${{ steps.report-meta.outputs.name }}
+          path: reports/test-results.xml
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Diagnostic message on failure
         if: ${{ failure() }}
         run: |
           echo "Диагностика: тесты упали! Проверьте логи выше для поиска причины."
+
+  # 4. Зависимое задание для проверки скачанного отчёта
+  inspect-report:
+    needs: test
+    # Запускаем проверку отчёта, даже если тесты упали (главное — запуск не отменён)
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download test report
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: ${{ needs.test.outputs.report-name }}
+          path: received-report
+
+      - name: Verify non-empty XML report
+        run: |
+          test -s received-report/test-results.xml
+          echo "Отчёт успешно получен. Содержимое:"
+          cat received-report/test-results.xml

@@ -34,7 +34,8 @@ jobs:
           CURRENT_CI_LABEL: ${{ vars.CI_LABEL || 'training' }}
         run: | 
           echo "CI_LABEL value is: $CURRENT_CI_LABEL"
-
+      - name: Setup mise
+        uses: jdx/mise-action@v2.4.4
       - name: Run tests
         run: mise run test
 

@@ -18,7 +18,7 @@ async function cleanupStrapi() {
     return;
   }
 
-  const tmpDbFile = path.join(process.cwd(), process.env.DATABASE_FILENAME || ".tmp/data.db");
+  const tmpDbFile = path.join(process.cmd(), process.env.DATABASE_FILENAME || ".tmp/data.db");
 
   await instance.destroy();
 

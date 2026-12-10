@@ -1,9 +1,14 @@
-name: CI Pipeline
-
+name: CI
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 env:
   CHECK_LABEL: "global-label"
 
@@ -14,33 +19,32 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4.4.0
-      - name: Print global CHECK_LABEL and workflow name
-        run: |
-          echo "CHECK_LABEL: $CHECK_LABEL"
-          echo "GITHUB_WORKFLOW: $GITHUB_WORKFLOW"
-      - name: Override CHECK_LABEL
-        env:
-          CHECK_LABEL: "step-override-label"
-        run: | 
-          echo "Inside override step: $CHECK_LABEL"
-      - name: Check CHECK_LABEL after override
-        run: | 
-          echo "After override step: $CHECK_LABEL"
-      - name: Manual trigger check
+      - name: Check TRAINING_SECRET presence
         if: ${{ github.event_name == 'workflow_dispatch' }}
-        run: echo "Этот шаг запущен вручную (workflow_dispatch)!"
-      - name: Print CI_LABEL variable with fallback
         env:
-          CURRENT_CI_LABEL: ${{ vars.CI_LABEL || 'training' }}
-        run: | 
-          echo "CI_LABEL value is: $CURRENT_CI_LABEL"
+          SECRET_VAL: ${{ secrets.TRAINING_SECRET }}
+        run: |
+          test -n "$SECRET_VAL"
+          echo "TRAINING_SECRET is set and non-empty."
+      - name: Get repository name via gh api
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          REPO_NAME=$(gh api "repos/${{ github.repository }}" --jq .full_name)
+          echo "Repository full name: $REPO_NAME"
+      - name: Print PR title safely
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf 'PR Title: %s\n' "$PR_TITLE"
       - name: Setup mise
         uses: jdx/mise-action@v2.4.4
+
       - name: Run tests
         run: mise run test
 
-    
       - name: Diagnostic message on failure
         if: ${{ failure() }}
-        run: | 
+        run: |
           echo "Диагностика: тесты упали! Проверьте логи выше для поиска причины."

@@ -1,48 +1,45 @@
-name: CI
+name: CI Pipeline
+
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
+env:
+  CHECK_LABEL: "global-label"
+
 jobs:
-  lint:
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: jdx/mise-action@v5.5.0
-      - run: mise run setup
-      - run: mise run lint
-
   test:
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: jdx/mise-action@v5.5.0
-      - run: mise run setup
-      - run: mise run test
+    runs-on: ubuntu-latest
 
-  parallel-demo:
-    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: jdx/mise-action@v5.5.0
-      - run: mise run setup
-      - name: Test
-        id: tests
+      - name: Checkout repository
+        uses: actions/checkout@v4.4.0
+      - name: Print global CHECK_LABEL and workflow name
+        run: |
+          echo "CHECK_LABEL: $CHECK_LABEL"
+          echo "GITHUB_WORKFLOW: $GITHUB_WORKFLOW"
+      - name: Override CHECK_LABEL
+        env:
+          CHECK_LABEL: "step-override-label"
+        run: | 
+          echo "Inside override step: $CHECK_LABEL"
+      - name: Check CHECK_LABEL after override
+        run: | 
+          echo "After override step: $CHECK_LABEL"
+      - name: Manual trigger check
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: echo "Этот шаг запущен вручную (workflow_dispatch)!"
+      - name: Print CI_LABEL variable with fallback
+        env:
+          CURRENT_CI_LABEL: ${{ vars.CI_LABEL || 'training' }}
+        run: | 
+          echo "CI_LABEL value is: $CURRENT_CI_LABEL"
+
+      - name: Run tests
         run: mise run test
-        background: true
-      - name: Lint
-        run: mise run lint
-      - name: Wait for tests
-        wait: tests
-      - name: Checks competed
-        run: echo 'Both checks passed'
 
-
-  verify:
-    name: CI result
-    needs: [lint, test]
-    runs-on: ubuntu-26.04
-    steps:
-      - run: echo "All checks passed"
+    
+      - name: Diagnostic message on failure
+        if: ${{ failure() }}
+        run: | 
+          echo "Диагностика: тесты упали! Проверьте логи выше для поиска причины."

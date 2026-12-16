@@ -73,4 +73,4 @@ jobs:
       - name: Check both reports
         run: |
           test -s received-report/test-report-ubuntu-24.04/test-results.xml
-          test -s received-report/test-report-ubuntu-26.04/test-results.xm
+          test -s received-report/test-report-ubuntu-26.04/test-results.xml

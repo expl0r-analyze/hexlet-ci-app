@@ -12,9 +12,14 @@ permissions:
 env:
   CHECK_LABEL: "global-label"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v5.6.2
@@ -24,7 +29,7 @@ jobs:
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    cache-mode: none
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -40,7 +45,7 @@ jobs:
       - name: Locate pnpm store
         id: pnpm-store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6.1.0
+      - uses: actions/cache@v6 # Оставьте здесь точную версию с патчем после gh actions-lock
         id: dependencies
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
@@ -66,6 +71,7 @@ jobs:
   inspect-report:
     needs: test
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@v8.0.2
         with:

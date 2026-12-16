@@ -45,7 +45,7 @@ jobs:
       - name: Locate pnpm store
         id: pnpm-store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6 # Оставьте здесь точную версию с патчем после gh actions-lock
+      - uses: actions/cache@v6.1.0
         id: dependencies
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
